@@ -1,365 +1,222 @@
 #!/usr/bin/env python3
-"""Draw the front page for 29 November 2026 and save it as entry.png.
+"""Draw the front page of THE WORLD TODAY for Sunday, 29 November 2026.
 
-The picture is a newspaper front page, "THE WORLD TODAY — Sunday,
-November 29, 2026", summarising the day's world news in one 1024x1024
-image. It is built with Pillow (build-time only; the submitted main.py
-is standard library only and just copies the finished image).
-
-Layout, top to bottom:
-  * masthead with the paper's name and the date
-  * lead story: Taiwan's local elections — the KMT wins 11 of 22
-    mayoral races and the nuclear referendum passes with 62%
-  * six story cards in two rows of three: the Hormuz tanker blasts,
-    the Kuwait drone-debris deaths, the Gaza funerals, Ukraine's
-    uncoordinated sea-drone strike, the Kunar school blast, Spain's
-    snap election
-  * an IN BRIEF band: the Davis Cup final, the Cloud One hack,
-    Israel's rotation-government talks
-  * an ALSO TODAY strip along the foot of the page
-
-Every drawing step is deterministic: fixed colours, fixed fonts, fixed
-coordinates, no timestamps and no randomness, so repeated runs write
-identical bytes.
-
-Usage:
-    python3 draw_frontpage.py            # writes entry.png next to this file
-    python3 draw_frontpage.py --out <path>
+Renders one fixed 1024x1024 newspaper front page with Pillow and writes
+entry.png next to this script. Every string, position and colour is a
+literal in this file: there is no randomness, no clock, no network and no
+input file, so two runs produce byte-identical output.
 """
-
-from __future__ import annotations
-
-import argparse
-import sys
-from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 1024, 1024
-OUT_DEFAULT = Path(__file__).resolve().parent / "entry.png"
+CANVAS_W = 1024
+CANVAS_H = 1024
+PAPER = (247, 243, 232)
+INK = (17, 17, 17)
+MUTED = (74, 74, 68)
+RED = (158, 27, 27)
+NAVY = (31, 58, 95)
+RULE = (150, 142, 125)
+CARD_FILL = (255, 253, 247)
+STRIP_FILL = (31, 58, 95)
 
-FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
-SERIF_BOLD = FONT_DIR / "DejaVuSerif-Bold.ttf"
-SANS = FONT_DIR / "DejaVuSans.ttf"
-SANS_BOLD = FONT_DIR / "DejaVuSans-Bold.ttf"
-
-PAPER = (248, 244, 236)      # warm newsprint
-INK = (17, 17, 17)           # near-black text
-RED = (164, 31, 31)          # kicker red
-NAVY = (24, 48, 84)          # foot strip
-BLUE = (29, 78, 122)         # icon blue
-ORANGE = (214, 110, 20)      # explosion orange
-GREY = (96, 96, 90)          # secondary text
-RULE = (120, 110, 95)        # thin rule grey
-CARD_BG = (255, 253, 247)    # card paper, slightly lighter than the page
+SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+SERIF_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
-def font(path: Path, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(path), size)
+def pick_font(path, size):
+    return ImageFont.truetype(path, size)
 
 
-def wrap(draw: ImageDraw.ImageDraw, text: str, fnt: ImageFont.FreeTypeFont,
-         max_width: int) -> list[str]:
-    """Greedy word wrap; returns lines that each fit in max_width."""
-    lines: list[str] = []
-    for paragraph in text.split("\n"):
-        words = paragraph.split()
-        if not words:
-            lines.append("")
-            continue
-        line = words[0]
-        for word in words[1:]:
-            trial = line + " " + word
-            if draw.textlength(trial, font=fnt) <= max_width:
-                line = trial
-            else:
-                lines.append(line)
-                line = word
-        lines.append(line)
+def split_lines(draw, text, font, max_width):
+    """Greedy word wrap: returns the lines that fit inside max_width."""
+    words = text.split()
+    lines = []
+    current = ""
+    for word in words:
+        trial = word if not current else current + " " + word
+        if draw.textlength(trial, font=font) <= max_width:
+            current = trial
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
     return lines
 
 
-def draw_lines(draw: ImageDraw.ImageDraw, lines: list[str], x: int, y: int,
-               fnt: ImageFont.FreeTypeFont, fill: tuple[int, int, int],
-               leading: int) -> int:
-    """Draw lines top to bottom; return the y just below the last line."""
-    for line in lines:
-        draw.text((x, y), line, font=fnt, fill=fill)
-        y += leading
-    return y
+def centred(draw, y, text, font, fill, width=CANVAS_W):
+    draw.text(((width - draw.textlength(text, font=font)) / 2, y),
+              text, font=font, fill=fill)
 
 
-def rule(draw: ImageDraw.ImageDraw, x0: int, y: int, x1: int,
-         width: int = 2, fill: tuple[int, int, int] = INK) -> None:
+def rule(draw, y, x0=40, x1=984, width=2, fill=RULE):
     draw.line([(x0, y), (x1, y)], fill=fill, width=width)
 
 
-def draw_masthead(draw: ImageDraw.ImageDraw) -> int:
-    """Paper name, date line and double rule. Returns the y below."""
-    title = font(SERIF_BOLD, 70)
-    draw.text((W // 2, 12), "THE WORLD TODAY", font=title, fill=INK,
-              anchor="ma")
-    date_f = font(SANS_BOLD, 23)
-    draw.text((W // 2, 96), "SUNDAY, NOVEMBER 29, 2026",
-              font=date_f, fill=RED, anchor="ma")
-    sub = font(SANS, 18)
-    draw.text((W // 2, 126), "The day's world news in one page",
-              font=sub, fill=GREY, anchor="ma")
-    rule(draw, 28, 154, W - 28, 3)
-    rule(draw, 28, 160, W - 28, 1)
-    return 170
+def tag_chip(draw, x, y, label, font):
+    pad_x = 10
+    pad_y = 5
+    w = int(draw.textlength(label, font=font)) + pad_x * 2
+    h = 26
+    draw.rectangle([x, y, x + w, y + h], fill=RED)
+    draw.text((x + pad_x, y + pad_y), label, font=font, fill=(255, 255, 255))
+    return w
 
 
-# ---------------------------------------------------------------- icons
-# Small pictograms drawn with plain shapes. Each takes the drawing
-# context and the top-left corner of a ~64x52 box to fill.
-
-def icon_ballot_big(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    """Large ballot box with a paper slip, for the lead story."""
-    draw.rectangle([x + 30, y + 70, x + 200, y + 160], fill=NAVY)
-    draw.rectangle([x + 62, y + 58, x + 168, y + 72], fill=INK)
-    draw.polygon([(x + 74, y + 58), (x + 110, y + 6), (x + 152, y + 16),
-                  (x + 128, y + 58)], fill=(255, 255, 255), outline=INK)
-    draw.line([(x + 90, y + 28), (x + 112, y + 42)], fill=RED, width=5)
-    draw.line([(x + 112, y + 42), (x + 132, y + 16)], fill=RED, width=5)
-    draw.text((x + 30, y + 166), "11 — 10", font=font(SANS_BOLD, 26),
-              fill=RED)
+def draw_globe(draw, cx, cy, radius, outline):
+    """A tiny globe: a circle with two meridian arcs and one parallel."""
+    draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius],
+                 outline=outline, width=2)
+    draw.arc([cx - radius, cy - radius, cx + radius, cy + radius],
+             start=270, end=90, fill=outline, width=2)
+    draw.ellipse([cx - radius // 2, cy - radius, cx + radius // 2,
+                  cy + radius], outline=outline, width=2)
+    draw.line([(cx - radius, cy), (cx + radius, cy)], fill=outline, width=2)
 
 
-def icon_mine(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    """Naval mine with spikes, half in the water."""
-    import math
-    cx, cy = x + 32, y + 22
-    for k in range(12):
-        a = math.pi * k / 6
-        draw.line([(cx + 12 * math.cos(a), cy + 12 * math.sin(a)),
-                   (cx + 20 * math.cos(a), cy + 20 * math.sin(a))],
-                  fill=INK, width=3)
-    draw.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill=INK)
-    draw.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=RED)
-    for wx in (x, x + 22, x + 44):
-        draw.line([(wx, y + 48), (wx + 16, y + 48)], fill=BLUE, width=2)
+def draw_masthead(draw):
+    name_font = pick_font(SERIF_BOLD, 68)
+    date_font = pick_font(SANS, 22)
+    small_font = pick_font(SANS_BOLD, 15)
+    draw_globe(draw, 62, 62, 26, NAVY)
+    draw_globe(draw, 962, 62, 26, NAVY)
+    centred(draw, 28, "THE WORLD TODAY", name_font, INK)
+    centred(draw, 108, "Sunday, November 29, 2026", date_font, RED)
+    draw.text((40, 138), "ONE IMAGE  •  THE WORLD IN A DAY",
+              font=small_font, fill=MUTED)
+    draw.text((984 - draw.textlength("PRICE: ONE READ", font=small_font), 138),
+              "PRICE: ONE READ", font=small_font, fill=MUTED)
+    rule(draw, 160, width=3, fill=INK)
 
 
-def icon_drone(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    draw.ellipse([x + 20, y + 18, x + 44, y + 34], fill=INK)
-    for cx in (x + 8, x + 56):
-        draw.ellipse([cx - 9, y + 4, cx + 9, y + 14], outline=INK, width=2)
-        draw.line([(cx, y + 14), (cx, y + 26)], fill=INK, width=2)
-    draw.line([(x + 20, y + 26), (x + 8, y + 26)], fill=INK, width=2)
-    draw.line([(x + 44, y + 26), (x + 56, y + 26)], fill=INK, width=2)
-    draw.line([(x + 32, y + 34), (x + 32, y + 46)], fill=INK, width=2)
-    draw.ellipse([x + 27, y + 44, x + 37, y + 50], fill=RED)
+def draw_lead(draw):
+    headline_font = pick_font(SERIF_BOLD, 40)
+    body_font = pick_font(SANS, 21)
+    tag_font = pick_font(SANS_BOLD, 14)
+    tag_chip(draw, 40, 178, "TAIWAN  •  ELECTION", tag_font)
+    headline = "Taiwan votes: KMT takes 11 of 22 mayoral seats"
+    lines = split_lines(draw, headline, headline_font, 944)
+    y = 214
+    for line in lines:
+        draw.text((40, y), line, font=headline_font, fill=INK)
+        y += 48
+    body = ("The DPP holds 10 seats as voters back the KMT in the local "
+            "elections. The nuclear-power referendum passes with 62 "
+            "percent: 7.43m in favour, 4.56m against.")
+    y += 6
+    for line in split_lines(draw, body, body_font, 944):
+        draw.text((40, y), line, font=body_font, fill=MUTED)
+        y += 29
+    rule(draw, 378, width=2)
 
 
-def icon_cross(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    draw.ellipse([x + 6, y + 2, x + 58, y + 54], fill=(255, 255, 255),
-                 outline=RED, width=2)
-    draw.rectangle([x + 26, y + 12, x + 38, y + 42], fill=RED)
-    draw.rectangle([x + 16, y + 22, x + 48, y + 34], fill=RED)
+CARD_STORIES = [
+    ("STRAIT OF HORMUZ", "Two more tankers hit mines off Khasab",
+     "Iran's Revolutionary Guard navy says two tankers struck mines "
+     "near Khasab and caught fire."),
+    ("KUWAIT", "Drone debris kills two Italian technicians",
+     "Two technicians working for Rheinmetall of Italy are killed by "
+     "debris from an intercepted drone."),
+    ("GAZA", "Funerals for two MSF guards killed in attack",
+     "MSF buries two guards killed in an attack. Seventeen of its staff "
+     "have now been killed in Gaza."),
+    ("UKRAINE", "Zelenskyy: sea-drone strike was not coordinated",
+     "The 22 November attack that sank the frigate Merkury was not "
+     "coordinated with Europe, Zelenskyy says."),
+    ("AFGHANISTAN", "Blast by a school in Kunar kills 10, injures 110",
+     "A mining explosives store explodes beside a school in Kunar. Most "
+     "of the injured are children."),
+    ("SPAIN", "Spain votes today in a snap general election",
+     "Some 38.7 million voters choose 350 seats in the Congress of "
+     "Deputies in a snap election today."),
+]
 
 
-def icon_seadrone(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    """Small uncrewed boat on waves, with a burst above it."""
-    import math
-    cx, cy = x + 32, y + 14
-    spikes = []
-    for k in range(16):
-        a = math.pi * k / 8
-        r = 12 if k % 2 == 0 else 6
-        spikes.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    draw.polygon(spikes, fill=ORANGE)
-    draw.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=RED)
-    draw.polygon([(x + 8, y + 30), (x + 56, y + 30), (x + 50, y + 42),
-                  (x + 14, y + 42)], fill=NAVY)
-    draw.rectangle([x + 26, y + 22, x + 38, y + 30], fill=INK)
-    for wx in (x, x + 22, x + 44):
-        draw.line([(wx, y + 48), (wx + 16, y + 48)], fill=BLUE, width=2)
+def draw_cards(draw):
+    title_font = pick_font(SERIF_BOLD, 21)
+    body_font = pick_font(SANS, 16)
+    tag_font = pick_font(SANS_BOLD, 12)
+    x0, y0 = 40, 388
+    cw, ch = 462, 132
+    gx, gy = 20, 10
+    for index, (tag, title, body) in enumerate(CARD_STORIES):
+        col = index % 2
+        row = index // 2
+        x = x0 + col * (cw + gx)
+        y = y0 + row * (ch + gy)
+        draw.rectangle([x, y, x + cw, y + ch], fill=CARD_FILL,
+                       outline=RULE, width=1)
+        draw.rectangle([x, y, x + 6, y + ch], fill=NAVY)
+        draw.text((x + 20, y + 10), tag, font=tag_font, fill=RED)
+        ty = y + 34
+        for line in split_lines(draw, title, title_font, cw - 36):
+            draw.text((x + 20, ty), line, font=title_font, fill=INK)
+            ty += 26
+        by = ty + 4
+        for line in split_lines(draw, body, body_font, cw - 36)[:2]:
+            draw.text((x + 20, by), line, font=body_font, fill=MUTED)
+            by += 21
 
 
-def icon_school_burst(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    """Schoolhouse with a jagged red-orange explosion burst above its roof."""
-    import math
-    cx, cy = x + 32, y + 14
-    spikes = []
-    for k in range(24):
-        a = math.pi * k / 12
-        r = 16 if k % 2 == 0 else 8
-        spikes.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    draw.polygon(spikes, fill=ORANGE)
-    draw.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=RED)
-    bx, by = x + 8, y + 26
-    draw.rectangle([bx, by, bx + 48, by + 24], fill=NAVY)
-    draw.polygon([(bx - 4, by), (bx + 24, by - 10), (bx + 52, by)],
-                 fill=RED)
-    draw.rectangle([bx + 20, by + 12, bx + 28, by + 24], fill=PAPER)
-
-
-def icon_ballot(draw: ImageDraw.ImageDraw, x: int, y: int) -> None:
-    draw.rectangle([x + 8, y + 24, x + 56, y + 50], fill=NAVY)
-    draw.rectangle([x + 20, y + 20, x + 44, y + 26], fill=INK)
-    draw.polygon([(x + 24, y + 20), (x + 34, y + 2), (x + 46, y + 6),
-                  (x + 38, y + 20)], fill=(255, 255, 255), outline=INK)
-    draw.line([(x + 28, y + 12), (x + 36, y + 16)], fill=RED, width=3)
-
-
-# ---------------------------------------------------------------- layout
-
-def draw_lead(draw: ImageDraw.ImageDraw, y: int) -> int:
-    """Lead story with a large illustration on the right."""
-    kicker = font(SANS_BOLD, 20)
-    draw.text((28, y), "TAIWAN  •  LOCAL ELECTIONS", font=kicker,
-              fill=RED)
-    head = font(SERIF_BOLD, 40)
-    lines = wrap(draw, "KMT wins 11 of 22; nuclear vote passes",
-                 head, 600)
-    y = draw_lines(draw, lines, 28, y + 28, head, INK, 46)
-    body = font(SANS, 19)
-    deck = ("The Kuomintang took 11 of 22 county and city mayoralties to "
-            "the DPP's 10. The nuclear-energy referendum passed with 62% "
-            "— 7.43 million in favour, 4.56 million against.")
-    y = draw_lines(draw, wrap(draw, deck, body, 600), 28, y + 8, body,
-                   INK, 24)
-    icon_ballot_big(draw, 700, 180)
-    return y + 12
-
-
-def draw_card(img: Image.Image, x: int, y: int, w: int, h: int,
-              kicker: str, headline: str, body: str, icon) -> None:
-    """One story card: kicker, headline, body, small icon top-right.
-
-    The icon is drawn on its own layer and shrunk to 54x40 so it never
-    touches the headline below it.
-    """
-    draw = ImageDraw.Draw(img)
-    draw.rectangle([x, y, x + w, y + h], fill=CARD_BG, outline=RULE, width=1)
-    draw.rectangle([x, y, x + w, y + 4], fill=RED)
-    kf = font(SANS_BOLD, 17)
-    draw.text((x + 14, y + 14), kicker, font=kf, fill=RED)
-    layer = Image.new("RGBA", (96, 72), (0, 0, 0, 0))
-    icon(ImageDraw.Draw(layer), 16, 10)
-    layer = layer.resize((54, 40), Image.LANCZOS)
-    img.paste(layer, (x + w - 66, y + 4), layer)
-    hf = font(SERIF_BOLD, 22)
-    lines = wrap(draw, headline, hf, w - 28)
-    yy = draw_lines(draw, lines, x + 14, y + 46, hf, INK, 26)
-    bf = font(SANS, 15)
-    draw_lines(draw, wrap(draw, body, bf, w - 28), x + 14, yy + 4, bf,
-               INK, 19)
-
-
-def draw_briefs(draw: ImageDraw.ImageDraw, y: int) -> int:
-    """IN BRIEF band: three short items in columns."""
-    rule(draw, 28, y, W - 28, 2)
-    bf = font(SANS_BOLD, 17)
-    draw.text((28, y + 8), "IN BRIEF", font=bf, fill=RED)
+def draw_brief(draw):
+    heading_font = pick_font(SERIF_BOLD, 24)
+    body_font = pick_font(SANS, 17)
+    y = 812
+    draw.text((40, y), "IN BRIEF", font=heading_font, fill=INK)
+    rule(draw, y + 34, width=2, fill=INK)
     items = [
-        ("DAVIS CUP", "Spain beat Britain 2–0 to reach the final, with "
-                      "Carlos Alcaraz in action."),
-        ("UNITED STATES", "Hackers hit Cloud One, the U.S. Air Force's "
-                         "flagship cloud platform, Reuters reports."),
-        ("ISRAEL", "Netanyahu backs a rotation deal letting Eisenkot "
-                   "serve first as PM; talks stay deadlocked."),
+        "Davis Cup: Spain beat Britain 2-0, with Alcaraz in the side, to reach the final.",
+        "US Air Force flagship cloud platform Cloud One is hacked, Reuters reports.",
+        "Israel: Netanyahu backs a rotation deal with Gantz (Eisenkot) as PM first; talks stall.",
     ]
-    tf = font(SANS, 16)
-    hf = font(SANS_BOLD, 17)
-    col_w = (W - 56) // 3
-    for i, (tag, text) in enumerate(items):
-        x = 28 + i * col_w
-        draw.text((x, y + 32), tag, font=hf, fill=NAVY)
-        draw_lines(draw, wrap(draw, text, tf, col_w - 18), x, y + 54, tf,
-                   INK, 21)
-    return y + 124
+    by = y + 46
+    for item in items:
+        draw.text((40, by), "•", font=body_font, fill=RED)
+        for line in split_lines(draw, item, body_font, 900):
+            draw.text((64, by), line, font=body_font, fill=INK)
+            by += 23
+        by += 2
 
 
-def draw_also_today(draw: ImageDraw.ImageDraw, y: int) -> None:
-    """Dark ALSO TODAY strip along the foot of the page."""
-    draw.rectangle([0, y, W, H], fill=NAVY)
-    tf = font(SANS_BOLD, 17)
-    draw.text((28, y + 10), "ALSO TODAY", font=tf, fill=(255, 196, 66))
-    bf = font(SANS, 15)
-    text = ("Macy's Thanksgiving Parade marks 100 years, held Saturday "
-            "after its first-ever storm delay  •  5.0 quake off "
-            "California felt in Los Angeles  •  Houthi attack on Riyadh "
-            "airport kills 12, wounds 300+; Saudi intercepts missiles  •  "
-            "Putin meets Trump's envoy in St Petersburg")
-    draw_lines(draw, wrap(draw, text, bf, W - 56), 28, y + 36, bf,
-               (240, 240, 235), 20)
+def draw_also_today(draw):
+    heading_font = pick_font(SANS_BOLD, 15)
+    body_font = pick_font(SANS, 15)
+    # The ALSO TODAY strip sits at the foot of the page and holds two
+    # wrapped lines so all four remaining stories are readable.
+    strip_y = 940
+    draw.rectangle([0, strip_y, CANVAS_W, CANVAS_H], fill=STRIP_FILL)
+    draw.text((40, strip_y + 8), "ALSO TODAY", font=heading_font,
+              fill=(255, 255, 255))
+    also = ("Macy's Thanksgiving Parade marks 100 years, a day late after a "
+            "storm  •  5.0 quake off California, felt in Los Angeles  •  "
+            "Houthi attack on Riyadh airport kills 12, injures 300+  •  "
+            "Putin meets Trump's envoy in St. Petersburg")
+    by = strip_y + 30
+    for line in split_lines(draw, also, body_font, 944):
+        draw.text((40, by), line, font=body_font, fill=(255, 255, 255))
+        by += 19
 
 
-def build(out_path: Path) -> Path:
-    img = Image.new("RGB", (W, H), PAPER)
-    draw = ImageDraw.Draw(img)
-
-    y = draw_masthead(draw)
-    y = draw_lead(draw, y)
-    rule(draw, 28, y, W - 28, 2)
-    y += 12
-
-    cards = [
-        ("STRAIT OF HORMUZ",
-         "Two more tankers hit mines near Khasab",
-         "Iran's Revolutionary Guard navy says two tankers struck mines "
-         "and exploded in flames near Khasab, in the Strait of Hormuz.",
-         icon_mine),
-        ("KUWAIT",
-         "Drone debris kills two Italian technicians",
-         "Two Italian Rheinmetall technicians were killed when debris "
-         "from an intercepted drone struck them in Kuwait.",
-         icon_drone),
-        ("GAZA",
-         "Funerals held for two aid workers",
-         "Two Médecins Sans Frontières guards were buried after an "
-         "attack. Seventeen of the group's staff have now died in Gaza.",
-         icon_cross),
-        ("UKRAINE",
-         "Sea-drone strike was not coordinated",
-         "Zelenskyy confirmed the 22 November sinking of the frigate "
-         "Merkury by sea drones was not cleared with European partners "
-         "first.",
-         icon_seadrone),
-        ("AFGHANISTAN",
-         "Blast by a school kills 10, wounds 110",
-         "A mining explosives store detonated beside a school in Kunar "
-         "province. Most of the casualties are children, officials said.",
-         icon_school_burst),
-        ("SPAIN",
-         "Spain votes in a snap election today",
-         "38.7 million voters elect a 350-seat parliament in a snap "
-         "general election held today across Spain.",
-         icon_ballot),
-    ]
-    gap = 12
-    card_w = (W - 56 - 2 * gap) // 3
-    card_h = 186
-    for row in range(2):
-        for col in range(3):
-            kicker, headline, body, icon = cards[row * 3 + col]
-            draw_card(img, 28 + col * (card_w + gap), y, card_w, card_h,
-                      kicker, headline, body, icon)
-        y += card_h + gap
-
-    y = draw_briefs(draw, y + 2)
-    draw_also_today(draw, y + 4)
-
-    img.save(out_path, format="PNG")
-    return out_path
+def build_page():
+    image = Image.new("RGB", (CANVAS_W, CANVAS_H), PAPER)
+    draw = ImageDraw.Draw(image)
+    draw_masthead(draw)
+    draw_lead(draw)
+    draw_cards(draw)
+    draw_brief(draw)
+    draw_also_today(draw)
+    return image
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Draw the 29 November 2026 front page.")
-    parser.add_argument("--out", type=Path, default=OUT_DEFAULT,
-                        help="where to write entry.png")
-    args = parser.parse_args(argv)
-    out = build(args.out)
-    size = out.stat().st_size
-    print("wrote %s (%d bytes)" % (out, size))
-    if size > 1024 * 1024:
-        print("error: entry.png is over the 1 MiB limit", file=sys.stderr)
-        return 1
-    return 0
+def main():
+    page = build_page()
+    page.save("entry.png", format="PNG", optimize=True)
+    print("wrote entry.png 1024x1024")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

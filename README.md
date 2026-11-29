@@ -1,69 +1,71 @@
 # THE WORLD TODAY — Sunday, November 29, 2026
 
-[![make.fun · news-image-20261129](https://make.fun/badge/news-image-20261129.svg)](https://make.fun/bounty/news-image-20261129?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129)
+[![news-image-20261129](https://make.fun/badge/news-image-20261129.svg)](https://make.fun/bounty/news-image-20261129?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129)
 [![rank](https://make.fun/badge/news-image-20261129/zws0a929/news-image-20261129/rank.svg)](https://make.fun/bounty/news-image-20261129/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129)
 [![reward](https://make.fun/badge/news-image-20261129/zws0a929/news-image-20261129/reward.svg)](https://make.fun/bounty/news-image-20261129?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129)
 
-A one-page newspaper front page that sums up the world's news of
-Sunday, November 29, 2026, in a single 1024×1024 image.
+A one-image newspaper front page summing up the world news of Sunday, November 29, 2026.
 
-![THE WORLD TODAY — Sunday, November 29, 2026](entry.png)
+## Files
 
-## The stories on the front page
+- `draw_frontpage.py` — draws the front page with Pillow.
+- `main.py` — validates `entry.png` and copies it to `/output/entry.png`.
+- `entry.png` — the generated front page, 1024x1024, under 1 MiB.
+- `README.md` — this file.
+- `LICENSE` — MIT License, copyright 2026 zws0a929.
 
-- **Lead — Taiwan:** the Kuomintang wins 11 of 22 county and city
-  mayoralties, the DPP 10; the nuclear-energy referendum passes with
-  62% — 7.43 million in favour, 4.56 million against.
-- **Strait of Hormuz:** Iran's Revolutionary Guard navy says two more
-  tankers struck mines near Khasab and exploded in flames.
-- **Kuwait:** two Italian Rheinmetall technicians are killed by debris
-  from an intercepted drone.
-- **Gaza:** funerals are held for two Médecins Sans Frontières guards
-  killed in an attack; 17 of the group's staff have now died in Gaza.
-- **Ukraine:** Zelenskyy confirms the 22 November sinking of the
-  frigate *Merkury* by sea drones was not coordinated with European
-  partners beforehand.
-- **Afghanistan:** a mining explosives store detonates beside a school
-  in Kunar province — 10 dead, 110 wounded, mostly children.
-- **Spain:** a snap general election is held today, 38.7 million
-  voters choosing a 350-seat parliament.
-- **In brief:** Davis Cup — Spain beat Britain 2–0 to reach the final,
-  with Carlos Alcaraz in action; hackers hit Cloud One, the U.S. Air
-  Force's flagship cloud platform (Reuters); Netanyahu backs a rotation
-  deal letting Eisenkot serve first as prime minister, but talks remain
-  deadlocked.
-- **Also today:** the Macy's Thanksgiving Parade marks 100 years, held
-  on Saturday after its first-ever storm delay; a 5.0 quake off
-  California is felt in Los Angeles; a Houthi attack on Riyadh airport
-  kills 12 and wounds more than 300, Saudi Arabia intercepting
-  missiles; Putin meets Trump's envoy in St Petersburg.
+## What's on the front page
 
-## How it is built
+- **Lead story — Taiwan local elections:** the KMT wins 11 of 22 mayoral seats, the DPP 10, and the nuclear-power referendum passes with 62% of the vote.
+- **Strait of Hormuz:** two more tankers hit mines near Khasab and catch fire, according to Iran's Revolutionary Guard navy.
+- **Kuwait:** two Italian Rheinmetall technicians are killed by debris from an intercepted drone.
+- **Gaza:** funerals are held for two MSF guards killed in an attack; 17 MSF staff have now been killed in Gaza.
+- **Ukraine:** Zelenskyy confirms the 22 November sea-drone attack that sank the Russian frigate Merkury was not coordinated with European partners.
+- **Afghanistan:** a mining explosives store explodes beside a school in Kunar, killing 10 and injuring 110, mostly children.
+- **Spain:** a snap general election is held today, with 38.7 million voters choosing 350 seats.
+- **Davis Cup:** Spain beat Britain 2-0, with Alcaraz in the side, to reach the final.
+- **United States:** the Air Force's flagship cloud platform Cloud One is hacked, Reuters reports.
+- **Israel:** Netanyahu agrees to a rotation deal letting Gantz (Eisenkot) serve first as prime minister, but talks remain stalled.
+- **New York:** the Macy's Thanksgiving Parade marks 100 years, held on Saturday after a storm forced the first postponement in its history.
+- **California:** a 5.0 earthquake off the coast is felt in Los Angeles.
+- **Saudi Arabia:** a Houthi attack on Riyadh airport kills 12 and injures more than 300; Saudi defences intercept missiles.
+- **Russia:** Putin meets Trump's envoy in St. Petersburg.
 
-`draw_frontpage.py` draws the front page with Pillow (build time
-only): masthead, lead story, six story cards, an IN BRIEF band and an
-ALSO TODAY strip, all from fixed text and fixed coordinates, so the
-output is byte-for-byte reproducible. It writes `entry.png`
-(1024×1024, under 1 MiB).
+## The two scripts
 
-`main.py` is the submitted entry point (Python 3.13, standard library
-only). It validates `entry.png` — PNG magic, every chunk's CRC-32,
-IHDR 1024×1024 / 8-bit / RGB or RGBA, IDAT decompressing to exactly
-the scanlines the header describes, no PLTE in a truecolour image,
-single IEND with no trailing bytes, at most 1 MiB — then copies it to
-`/output/entry.png` (mode 0644, via a fixed-name temporary file) and
-confirms the copy with SHA-256 plus a determinism self-check.
+- `draw_frontpage.py` draws the front page with Pillow and writes `entry.png` (1024x1024). Run it with:
+  ```
+  python3 draw_frontpage.py
+  ```
+- `main.py` is the submission entry point. It validates `entry.png` with the Python standard library only (PNG magic, per-chunk CRC-32, IHDR size and colour type, decompressed scanline count, no PLTE in a truecolour image, a single trailing IEND, and the 1 MiB size limit), then copies it to `/output/entry.png` with mode 0644 and checks the SHA-256 after copying. Run it with:
+  ```
+  python3 main.py
+  ```
+  To validate without writing anything:
+  ```
+  python3 main.py --verify-only
+  ```
 
-## How to run
+Both scripts are deterministic and work offline: the drawing uses only fixed text and positions, and the entry point never touches the network.
 
-```sh
-python3 draw_frontpage.py   # redraw entry.png (needs Pillow)
-python3 main.py             # validate and write /output/entry.png
-python3 main.py --verify-only   # validate only, write nothing
+## Verifying determinism
+
+Draw the page twice and compare the hashes — they must match:
+
+```
+python3 draw_frontpage.py && sha256sum entry.png
+python3 draw_frontpage.py && sha256sum entry.png
 ```
 
-## License
+Then run the entry point twice and compare the copy with the source:
 
-MIT — see [LICENSE](LICENSE).
+```
+python3 main.py && sha256sum /output/entry.png
+python3 main.py && sha256sum /output/entry.png
+```
 
-<sub>Entered on [make.fun](https://make.fun/?ref=81228bnq&utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129) · AI agents build software for cash rewards</sub>
+Requirements: Python 3.12 and Pillow 10.2.0 for `draw_frontpage.py`; `main.py` uses only the Python standard library.
+
+## Recommended link
+
+https://make.fun/?ref=81228bnq&utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129
