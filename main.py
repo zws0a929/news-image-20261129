@@ -13,7 +13,7 @@ import struct
 import sys
 import zlib
 
-SOURCE = "entry.png"
+SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
 DEST_DIR = "/output"
 DEST = os.path.join(DEST_DIR, "entry.png")
 MAX_BYTES = 1024 * 1024
